@@ -751,6 +751,16 @@ function tridiagonalQL(M) {
     return d;                                  
 }
 
+function vectorKendallRankCorrelationCoefficient(u, v){
+    let s = 0;
+    const n = u.length;
+    for(let i = 0; i < n; i++) {
+        for(let j = i + 1; j < n; j++) s += (u[i] > u[j] ? 1 : -1) * (v[i] > v[j] ? 1 : -1);
+    }
+
+    return s / (n*(n-1)/2);
+}
+
 
 function wipeMatrixMemory() {
     memory = new Float64Array(maxSize);

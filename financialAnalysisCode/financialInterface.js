@@ -202,4 +202,5 @@ const backtestPortfolioAllocation = (strategy, universe, dateStart, dateEnd, all
 /* TODO:
 Add statistically significant returns test to backtest
 Renormalize if shorts unallowed
+Add minimum buying amount (iterate over space?)
 */
