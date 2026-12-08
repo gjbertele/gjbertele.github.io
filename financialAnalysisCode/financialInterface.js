@@ -64,7 +64,7 @@ const generateCovarianceMatrixFromPrices = (series, returnZm = false) => {
     else return corr;
 }
 
-const findSectorComponents = (prices, filterMarchenko = true, returnRawVectors = false) => {
+const findSectorComponents = (prices, filterMarchenko = true) => {
     const N = prices.length;
     const [corr, Zm] = generateCovarianceMatrixFromPrices(prices, true);
     const T = Zm.columns;
@@ -101,11 +101,27 @@ const findSectorComponents = (prices, filterMarchenko = true, returnRawVectors =
     
     return sectors;
 }
+
+const getSectorEigenpairs = (prices, filterMarchenko = true) => {
+    const N = prices.length;
+    const [corr, Zm] = generateCovarianceMatrixFromPrices(prices, true);
+    const T = Zm.columns;
+
+    const eigenpairsRaw = jacobiEigen(corr);
+    const eigenpairs =  (new Array(eigenpairsRaw[1].length)).fill(0).map((i, v) => i = [eigenpairsRaw[1][v], eigenpairsRaw[0].getColumn(v)]);
+    eigenpairs.sort((a,b) => b[0] - a[0]);
+    const {λ, λp, λm, σ2} = marchenkoPasturEigenvalueDistribution(Zm);
+
+    const significantEigenpairs = eigenpairs.filter(i => i[0] > λp || !filterMarchenko).map(i => i = [i[0], i[1].scalarMultiply(1/i[1].mag())]);
+
+    return significantEigenpairs;
+}
+
 const minimizeSystemicRisk = (prices) => {
     const N = prices.length;
     if (prices[0].length - 1 <= N) throw new Error('Not enough datapoints');
 
-    const eigenpairs = findSectorComponents(prices, false, true); 
+    const eigenpairs = getSectorEigenpairs(prices, false); 
     const w = new Float64Array(N);
     for (let j = 0; j < N; j++) {
         const [lambda, v] = eigenpairs[j];
@@ -231,4 +247,7 @@ const getCIKFromTicker = (ticker) => {
 
 /* TODO:
 Add statistically significant returns test to backtest
+also implement:
+https://en.wikipedia.org/wiki/Entropic_risk_measure
+https://en.wikipedia.org/wiki/Expected_shortfall
 */
