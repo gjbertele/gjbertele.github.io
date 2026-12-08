@@ -1,4 +1,4 @@
-/* THIS CODE IS AI GENERATED */
+/* THIS CODE IS MOSTLY AI GENERATED */
 
 /* ---------- SEC companyfacts helpers ---------- */
 
@@ -215,6 +215,10 @@ const runDCF = async (CIK, options = {}) => {
         })
     );
 
+    const valuePerShareStdDev = vectorStdDev(convertRowsToMatrixArr(sensitivity));
+    const expectedΔVΔgrowthPercent = sensitivity.map(w => w = w.map((i,v) => i = (i - w[v-1]) / 0.5).slice(1).reduce((a,b) => a + b) / 4).reduce((a,b) => a + b) / 5; 
+    const expectedΔVΔwaccPercent = [0, 1, 2, 3, 4].map(i => i = [1, 2, 3, 4].map(j => j = sensitivity[j][i] - sensitivity[j-1][i]).reduce((a,b) => a + b) / 4).reduce((a,b) => a + b) / 5;
+    
     return {
         company: data.entityName,
         cik: data.cik,
@@ -237,7 +241,14 @@ const runDCF = async (CIK, options = {}) => {
                 upside: intrinsicValuePerShare / currentPrice - 1
             })
         },
-        sensitivity: { waccGrid, terminalGrowthGrid: gGrid, valuePerShare: sensitivity }
+        sensitivity: { 
+            waccGrid, 
+            terminalGrowthGrid: gGrid, 
+            valuePerShare: sensitivity, 
+            valuePerShareStdDev, 
+            expectedΔVΔgrowthPercent, 
+            expectedΔVΔwaccPercent 
+        }
     };
 };
 
