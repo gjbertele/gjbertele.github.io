@@ -147,9 +147,20 @@ const backtestPortfolioAllocation = (strategy, universe, dateStart, dateEnd, all
     for(let i = timeStart; i <= timeEnd; i++) {
         const visibilePricingData = pricing.map(j => j = j.slice(0, i));
         const prices = new Float64Array(pricing.map(j => j = j[i]));
-        const idealCapitalAllocation = strategy(visibilePricingData);
+        let idealCapitalAllocation = strategy(visibilePricingData);
         const date = financialData.matrix.t[i];
         const totalValue = sharesOwned.dot(prices) + initialInvestment;
+
+        if(!allowShort) {
+            for(let j = 0; j < N; j++) {
+               if(idealCapitalAllocation[j] * totalValue / prices[j] < 0) {
+                    idealCapitalAllocation[j] = 0;
+               }
+
+               const sum = idealCapitalAllocation.reduce((a, b) => a + Math.abs(b), 0);
+               if(Math.abs(sum) > 1e-12) idealCapitalAllocation =  idealCapitalAllocation.map(x => x / sum);
+            }
+        }
 
         for(let j = 0; j < N; j++) {
             let sharesChange = idealCapitalAllocation[j] * totalValue / prices[j] - sharesOwned[j];
@@ -198,9 +209,26 @@ const backtestPortfolioAllocation = (strategy, universe, dateStart, dateEnd, all
     };
 }
 
+const lookupCIK = async (CIK) => {
+    try {
+        const response = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${CIK}.json`);
+        if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+    
+        const data = await response.json(); 
+        return data;
+    } catch (error) {
+        console.error("Fetch failed:", error);
+    } 
+}
+
+const getCIKFromTicker = (ticker) => {
+    for(let i in CIKData) if(CIKData[i].ticker.toLowerCase() == ticker.toLowerCase()) return padCIK(CIKData[i].cik_str);
+    return null;
+}
+
 
 /* TODO:
 Add statistically significant returns test to backtest
-Renormalize if shorts unallowed
-Add minimum buying amount (iterate over space?)
 */
