@@ -1,3 +1,5 @@
+/* THIS CODE IS AI GENERATED */
+
 /* ---------- SEC companyfacts helpers ---------- */
 
 const padCIK = (cik) => String(cik).replace(/\D/g, '').padStart(10, '0');
