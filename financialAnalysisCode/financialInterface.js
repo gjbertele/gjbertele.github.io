@@ -211,7 +211,7 @@ const backtestPortfolioAllocation = (strategy, universe, dateStart, dateEnd, all
 
 const lookupCIK = async (CIK) => {
     try {
-        const response = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${CIK}.json`);
+        const response = await fetch(`https://cloudflareworkerproxy.gbertele.workers.dev/facts?cik=${CIK}`);
         if (!response.ok) {
             throw new Error(`HTTP error! Status: ${response.status}`);
         }
