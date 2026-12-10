@@ -251,34 +251,3 @@ const runDCF = async (CIK, options = {}) => {
         }
     };
 };
-
-/* Pretty-prints a runDCF result to the console */
-const printDCF = (r) => {
-    const $ = (x) => (Math.abs(x) >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : (x / 1e6).toFixed(1) + 'M');
-    const pct = (x) => (x * 100).toFixed(2) + '%';
-    const v = r.valuation;
-
-    console.log(`DCF: ${r.company} (CIK ${r.cik})`);
-    console.log(`WACC ${pct(r.inputs.wacc)} | terminal g ${pct(r.inputs.terminalGrowth)} | start growth ${pct(r.inputs.growthStart)} (${r.inputs.growthSource})`);
-    console.log(`Base FCF: $${$(r.inputs.baseFCF)}`);
-    console.table(r.projections.map(p => ({ year: p.year, growth: pct(p.growth), fcf: '$' + $(p.fcf), pv: '$' + $(p.pv) })));
-    console.log(`PV of FCFs: $${$(v.pvCashFlows)} | PV of terminal: $${$(v.pvTerminal)} (${pct(v.terminalShareOfEV)} of EV)`);
-    console.log(`EV: $${$(v.enterpriseValue)} | cash: $${$(v.cash)} | debt: $${$(v.debt)} | equity: $${$(v.equityValue)}`);
-    console.log(`Shares: ${(v.shares / 1e6).toFixed(1)}M | Intrinsic value/share: $${v.intrinsicValuePerShare.toFixed(2)}`);
-    if (v.currentPrice) console.log(`Current price: $${v.currentPrice} | upside: ${pct(v.upside)}`);
-
-    console.log('Sensitivity (value per share): rows = WACC, cols = terminal growth');
-    const table = {};
-    r.sensitivity.waccGrid.forEach((w, i) => {
-        table[pct(w)] = {};
-        r.sensitivity.terminalGrowthGrid.forEach((g, j) => {
-            const val = r.sensitivity.valuePerShare[i][j];
-            table[pct(w)][pct(g)] = val === null ? 'n/a' : '$' + val.toFixed(2);
-        });
-    });
-    console.table(table);
-};
-
-/* Example:
-runDCF('320193', { wacc: 0.085, terminalGrowth: 0.025, baseYears: 3, currentPrice: 190 }).then(printDCF);   // Apple
-*/

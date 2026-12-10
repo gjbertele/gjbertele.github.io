@@ -250,4 +250,6 @@ Add statistically significant returns test to backtest
 also implement:
 https://en.wikipedia.org/wiki/Entropic_risk_measure
 https://en.wikipedia.org/wiki/Expected_shortfall
+eqn (16) from file:///Users/gbertele26/Downloads/mertondiscontinuous.pdf
+model wacc
 */
