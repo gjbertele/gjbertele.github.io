@@ -129,20 +129,6 @@ const discountedCashFlow = ({ baseFCF, growthStart, terminalGrowth, wacc, years 
     };
 };
 
-/* ---------- Main entry point ---------- */
-
-/**
- * Runs a DCF using SEC XBRL company facts.
- *
- * @param {string|number} CIK  Company CIK (zero-padding handled for you)
- * @param {object} options
- *   wacc           discount rate (default 0.09)
- *   terminalGrowth perpetual growth rate (default 0.025)
- *   years          explicit projection years (default 5)
- *   growth         override for starting FCF growth rate (default: historical CAGR, clamped)
- *   baseYears      number of trailing years of FCF to average for the base (default 1 = latest year)
- *   currentPrice   optional market price per share, to compute upside/downside
- */
 const runDCF = async (CIK, options = {}) => {
     const {
         wacc = 0.09,
