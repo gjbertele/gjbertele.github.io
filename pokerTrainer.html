@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poker equity trainer</title>
+<meta name="claude:search" content="A Texas Hold’em equity estimation trainer. It deals a hand and board, you guess your equity against random hands, and it shows the simulated answer and your running accuracy. Card table look with a four-color deck.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9efec;--ink:#14302a;--mute:#52685f;--felt:#1d6b57;--line:#b9cbc3;--panel:#fff;--gold:#e0a526;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1b18;--ink:#e6f0ec;--mute:#93aba1;--felt:#155043;--line:#2d463e;--panel:#142823}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1b18;--ink:#e6f0ec;--mute:#93aba1;--felt:#155043;--line:#2d463e;--panel:#142823}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1{font:600 2rem/1.1 Fraunces,Georgia,serif;margin:0 0 16px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+select,input[type=number],button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}
+button.go{background:var(--gold);border-color:var(--gold);color:#14302a}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.felt{background:var(--felt);color:#fff;border-radius:999px/80px;padding:28px 16px;text-align:center}
+.row{display:flex;justify-content:center;gap:6px;min-height:80px}
+.card{width:56px;height:80px;background:#fdfdfa;border-radius:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;font:600 1.6rem/1 Fraunces,Georgia,serif}
+.card.empty{background:none;border:1px dashed #ffffff66}
+.s0{color:#17191c}.s1{color:#c4252f}.s2{color:#1c5fc4}.s3{color:#19803c}
+.felt p{margin:10px 0}
+form{margin-top:20px}
+.guess{display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;min-width:0;accent-color:var(--gold)}
+input[type=number]{width:84px}
+#result{margin-top:20px}
+#verdict{font:600 1.4rem Fraunces,Georgia,serif;margin:0}
+.ruler{position:relative;height:56px;margin:28px 8px 24px;border-bottom:3px solid var(--line)}
+.pin{position:absolute;bottom:-3px;width:3px;height:34px;transform:translateX(-50%);background:var(--mute)}
+.pin span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:.85rem}
+.pin.real{background:var(--gold);height:52px}
+.ends{display:flex;justify-content:space-between;color:var(--mute);font-size:.8rem;margin-top:-20px}
+.stats{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;color:var(--mute)}
+[hidden]{display:none!important}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid var(--line)}
+td ul{margin:2px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>What’s your equity?</h1>
+<div class="opts">
+<label>Street <select id="street"><option value="r">Random</option><option value="0">Preflop</option><option value="3">Flop</option><option value="4">Turn</option><option value="5">River</option></select></label>
+<label>Opponents <select id="opps"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+</div>
+<div class="felt">
+<p>Board</p><div class="row" id="board"></div>
+<p>Your hand</p><div class="row" id="hand"></div>
+<p id="spot"></p>
+</div>
+<form id="form">
+<p><label for="num">Your estimate (%), against random hands</label></p>
+<div class="guess">
+<input type="range" id="range" min="0" max="100" value="50" aria-label="Estimate slider">
+<input type="number" id="num" min="0" max="100" step="0.1" inputmode="decimal" required>
+<button class="go" id="check">Check</button>
+</div>
+</form>
+<section id="result" hidden aria-live="polite">
+<p id="verdict"></p>
+<p id="detail"></p>
+<div id="how"></div>
+<div class="ruler" id="ruler"></div>
+<div class="ends"><span>0%</span><span>100%</span></div>
+<p><button class="go" id="next">Deal next hand</button></p>
+</section>
+<div class="stats"><p id="stats"></p><button id="reset">Reset stats</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const RANKS='23456789TJQKA', SUITS=['♠','♥','♦','♣'], N=200000;
+
+/* Score the best 5-card hand from 7 cards (card = rank*4 + suit). */
+const cnt=new Int8Array(13), sm=[0,0,0,0];
+function straight(m){
+  const w=(m<<1)|(m>>12);
+  for(let h=12;h>=3;h--) if(((w>>(h-3))&31)===31) return h;
+  return -1;
+}
+function kick(m,n,v){
+  for(let r=12;r>=0&&n;r--) if(m>>r&1){v=v*16+r;n--}
+  return v;
+}
+function score(c){
+  cnt.fill(0); sm[0]=sm[1]=sm[2]=sm[3]=0;
+  let all=0;
+  for(let i=0;i<7;i++){const r=c[i]>>2;cnt[r]++;sm[c[i]&3]|=1<<r;all|=1<<r}
+  let flush=0;
+  for(let s=0;s<4;s++){
+    let m=sm[s],n=0; while(m){m&=m-1;n++}
+    if(n>=5) flush=sm[s];
+  }
+  const B=1048576;
+  if(flush){const h=straight(flush); if(h>=0) return 8*B+h}
+  let q=-1,t=-1,p1=-1,p2=-1;
+  for(let r=12;r>=0;r--){
+    const n=cnt[r];
+    if(n===4) q=r;
+    else if(n===3){ if(t<0) t=r; else if(p1<0) p1=r; else if(p2<0) p2=r }
+    else if(n===2){ if(p1<0) p1=r; else if(p2<0) p2=r }
+  }
+  if(q>=0) return 7*B+kick(all&~(1<<q),1,q);
+  if(t>=0&&p1>=0) return 6*B+t*16+p1;
+  if(flush) return 5*B+kick(flush,5,0);
+  const h=straight(all); if(h>=0) return 4*B+h;
+  if(t>=0) return 3*B+kick(all&~(1<<t),2,t);
+  if(p2>=0) return 2*B+kick(all&~(1<<p1)&~(1<<p2),1,p1*16+p2);
+  if(p1>=0) return B+kick(all&~(1<<p1),3,p1);
+  return kick(all,5,0);
+}
+
+let spot, job=0;
+const CATS=['high card','pair','two pair','three of a kind','straight','flush','full house','four of a kind','straight flush'];
+
+function breakdown(r){
+  const row=(name,i,label)=>{
+    const list=Object.entries(r.how[i]).sort((a,b)=>b[1]-a[1]);
+    const total=list.reduce((s,x)=>s+x[1],0);
+    const parts=list.map(([k,n])=>`<li>${k[0].toUpperCase()+k.slice(1)}: ${(100*n/r.done).toFixed(1)}%</li>`).join('');
+    return `<tr><th scope="row">${name}</th><td>${(100*total/r.done).toFixed(1)}%</td><td>${parts?label+'<ul>'+parts+'</ul>':'Never happened'}</td></tr>`;
+  };
+  return `<table><tr><th>Result</th><th>Chance</th><th>How it happens</th></tr>${row('Win',0,'With your')}${row('Tie',1,'Sharing a')}${row('Lose',2,'To an opponent’s')}</table>`;
+}
+
+/* Monte Carlo in small batches so the page stays responsive. */
+function simulate(hand,board,opps){
+  const id=++job;
+  const deck=[...Array(52).keys()].filter(c=>!hand.includes(c)&&!board.includes(c));
+  const need=5-board.length, draw=need+2*opps;
+  const me=[...hand,...board], them=new Array(7);
+  let done=0,share=0,win=0,tie=0;
+  const how=[{},{},{}], add=(i,k)=>how[i][k]=(how[i][k]||0)+1;
+  return new Promise(resolve=>{
+    (function batch(){
+      if(id!==job) return;
+      for(let k=0;k<5000;k++){
+        for(let i=0;i<draw;i++){
+          const j=i+Math.random()*(deck.length-i)|0, x=deck[i];
+          deck[i]=deck[j]; deck[j]=x;
+        }
+        for(let i=0;i<need;i++) me[2+board.length+i]=deck[i];
+        const mine=score(me);
+        for(let i=2;i<7;i++) them[i]=me[i];
+        let best=0,same=0;
+        for(let o=0;o<opps;o++){
+          them[0]=deck[need+2*o]; them[1]=deck[need+2*o+1];
+          const s=score(them);
+          if(s>best) best=s;
+          if(s===mine) same++;
+        }
+        const cat=CATS[mine>>20];
+        if(mine>best){win++;share++;add(0,cat)}
+        else if(mine===best){tie++;share+=1/(same+1);add(1,cat)}
+        else add(2,best>>20===mine>>20?'higher '+cat:CATS[best>>20]);
+      }
+      done+=5000;
+      if(done<N) setTimeout(batch);
+      else resolve({eq:100*share/done,win:100*win/done,tie:100*tie/done,how,done});
+    })();
+  });
+}
+
+const face=c=>`<div class="card s${c&3}" aria-label="${RANKS[c>>2]}${SUITS[c&3]}"><span>${RANKS[c>>2]}</span><span>${SUITS[c&3]}</span></div>`;
+
+function deal(){
+  const d=[...Array(52).keys()];
+  for(let i=0;i<7;i++){const j=i+Math.random()*(52-i)|0;[d[i],d[j]]=[d[j],d[i]]}
+  const v=$('street').value, n=v==='r'?[0,3,4,5][Math.random()*4|0]:+v, opps=+$('opps').value;
+  const hand=d.slice(0,2), board=d.slice(2,2+n);
+  $('hand').innerHTML=hand.map(face).join('');
+  $('board').innerHTML=board.map(face).join('')+'<div class="card empty"></div>'.repeat(5-n);
+  $('spot').textContent=`${{0:'Preflop',3:'Flop',4:'Turn',5:'River'}[n]}, ${opps} opponent${opps>1?'s':''}`;
+  $('result').hidden=true;
+  $('check').disabled=false; $('num').disabled=$('range').disabled=false;
+  $('num').value=''; $('range').value=50;
+  spot={opps,answer:simulate(hand,board,opps)};
+}
+
+let log=[];
+try{log=JSON.parse(localStorage.getItem('eqlog'))||[]}catch(e){}
+function save(){try{localStorage.setItem('eqlog',JSON.stringify(log))}catch(e){}}
+function stats(){
+  if(!log.length){$('stats').textContent='Make your first estimate to start tracking accuracy.';return}
+  const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+  const last=log.slice(-20), bias=avg(log);
+  $('stats').textContent=`Hands: ${log.length}. Average miss: ${avg(log.map(Math.abs)).toFixed(1)} points (last ${last.length}: ${avg(last.map(Math.abs)).toFixed(1)}). Within 5 points: ${Math.round(100*log.filter(x=>Math.abs(x)<=5).length/log.length)}%. On average you guess ${Math.abs(bias).toFixed(1)} points ${bias<0?'low':'high'}.`;
+}
+
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const guess=+$('num').value, cur=spot;
+  $('check').disabled=true; $('num').disabled=$('range').disabled=true;
+  $('result').hidden=false; $('verdict').textContent='Calculating…';
+  $('detail').textContent=''; $('ruler').innerHTML=''; $('how').innerHTML='';
+  const r=await cur.answer;
+  if(cur!==spot) return;
+  const diff=guess-r.eq, miss=Math.abs(diff);
+  $('verdict').textContent=(miss<=3?'Excellent':miss<=7?'Close':miss<=15?'Getting there':'Way off')+`: equity is ${r.eq.toFixed(1)}%`;
+  $('detail').textContent=`You said ${guess}%, ${miss.toFixed(1)} points ${diff<0?'low':'high'}. You win outright ${r.win.toFixed(1)}% and tie ${r.tie.toFixed(1)}% of the time. An even share with ${cur.opps+1} players is ${(100/(cur.opps+1)).toFixed(1)}%.`;
+  $('how').innerHTML=breakdown(r);
+  const pin=(x,cls,label)=>`<div class="pin ${cls}" style="left:${x}%"><span>${label}</span></div>`;
+  $('ruler').innerHTML=pin(r.eq,'real','Actual')+pin(Math.min(100,Math.max(0,guess)),'',miss>8?'You':'');
+  log.push(diff); save(); stats();
+  $('next').focus();
+};
+$('range').oninput=e=>$('num').value=e.target.value;
+$('num').oninput=e=>$('range').value=e.target.value||50;
+$('next').onclick=()=>{deal();$('num').focus()};
+$('street').onchange=$('opps').onchange=deal;
+$('reset').onclick=()=>{log=[];save();stats()};
+stats(); deal();
+</script>
+</body>
+</html>
