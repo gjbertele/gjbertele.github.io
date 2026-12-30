@@ -1,4 +1,4 @@
-/* THIS CODE IS MOSTLY AI GENERATED */
+/* THIS CODE IS MOSTLY AI GENERATED, I ONLY ADDED valuePerShareStdDev, expectedΔVΔgrowthPercent, and expectedΔVΔwaccPercent MANUALLY*/
 
 /* ---------- SEC companyfacts helpers ---------- */
 
