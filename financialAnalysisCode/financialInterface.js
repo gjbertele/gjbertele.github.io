@@ -252,4 +252,6 @@ https://en.wikipedia.org/wiki/Entropic_risk_measure
 https://en.wikipedia.org/wiki/Expected_shortfall
 eqn (16) from file:///Users/gbertele26/Downloads/mertondiscontinuous.pdf
 model wacc
+
+TOP PRIORITY: make PCA based statistical arbitrage
 */
